@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>罗源话语音翻译与查询</title>
+<style>
+  :root {
+    --primary: #1a73e8;
+    --bg: #f5f6fa;
+    --card: #ffffff;
+    --border: #e3e6ee;
+    --text: #2c3e50;
+    --muted: #7f8c9b;
+    --accent: #e8851a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .header {
+    background: linear-gradient(135deg, #1a73e8, #0f4c9e);
+    color: #fff;
+    padding: 26px 20px 40px;
+    text-align: center;
+  }
+  .header h1 { font-size: 26px; margin-bottom: 6px; }
+  .header p { font-size: 14px; opacity: 0.85; }
+  .badge {
+    display: inline-block;
+    background: rgba(255,255,255,0.2);
+    border-radius: 20px;
+    padding: 3px 14px;
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  .search-wrap {
+    max-width: 760px;
+    margin: -22px auto 0;
+    padding: 0 16px;
+    position: relative;
+    z-index: 2;
+  }
+  .search-box {
+    display: flex;
+    background: var(--card);
+    border-radius: 50px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.14);
+    overflow: hidden;
+    border: 2px solid transparent;
+    transition: border-color 0.2s;
+  }
+  .search-box:focus-within { border-color: var(--primary); }
+  .search-box input {
+    flex: 1;
+    border: none;
+    outline: none;
+    padding: 16px 22px;
+    font-size: 17px;
+    background: transparent;
+    color: var(--text);
+  }
+  .search-box button {
+    border: none;
+    color: #fff;
+    padding: 0 20px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .search-box .btn-translate { background: var(--primary); }
+  .search-box .btn-translate:hover { background: #1558b0; }
+  .search-box .btn-word { background: #94a3b8; }
+  .search-box .btn-word:hover { background: #7a8aa0; }
+  .net-tip {
+    max-width: 760px;
+    margin: 12px auto 0;
+    padding: 10px 16px;
+    background: #fff7e6;
+    border: 1px solid #ffd591;
+    border-left: 4px solid #fa8c16;
+    border-radius: 8px;
+    color: #ad6800;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .container { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .controls select, .controls button.tab {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .controls button.tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .controls .hint { color: var(--muted); font-size: 13px; margin-left: auto; }
+
+  /* 整句翻译 */
+  .sentence-card {
+    background: linear-gradient(135deg, #ffffff, #eef5ff);
+    border: 2px solid var(--primary);
+    border-radius: 18px;
+    padding: 26px 24px;
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .sentence-cn { font-size: 30px; font-weight: 800; line-height: 1.4; }
+  .sentence-ipa {
+    font-size: 21px;
+    color: var(--primary);
+    margin: 12px 0 18px;
+    font-family: "Segoe UI", "Noto Sans", sans-serif;
+    letter-spacing: 1px;
+    line-height: 1.7;
+  }
+  .sentence-dialect {
+    font-size: 15px;
+    color: var(--accent);
+    margin-bottom: 14px;
+    font-weight: 600;
+  }
+  .btn-big {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: none;
+    background: linear-gradient(135deg, var(--accent), #c96a0e);
+    color: #fff;
+    padding: 12px 30px;
+    border-radius: 40px;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(232,133,26,0.35);
+    transition: transform 0.15s;
+  }
+  .btn-big:hover { transform: scale(1.04); }
+  .btn-big.playing { animation: pulse 1s infinite; }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(232,133,26,0.45); }
+    50% { box-shadow: 0 0 0 14px rgba(232,133,26,0); }
+  }
+  .sentence-note { font-size: 12px; color: var(--muted); margin-top: 12px; }
+
+  /* 逐词卡片 */
+  .token-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 18px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    transition: all 0.2s;
+  }
+  .token-card.playing {
+    border-color: var(--accent);
+    background: #fdf6ec;
+    box-shadow: 0 0 0 3px rgba(232,133,26,0.15);
+  }
+  .token-card .main-word { flex: 1; min-width: 0; }
+  .token-card .word { font-size: 22px; font-weight: 700; }
+  .token-card .ipa { font-size: 16px; color: var(--primary); margin-top: 2px; font-family: "Segoe UI", "Noto Sans", sans-serif; }
+  .token-card .extra { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .token-card.miss { opacity: 0.6; }
+  .token-card .miss-tag { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+
+  /* 原查询样式 */
+  .result-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    transition: box-shadow 0.2s;
+  }
+  .result-item:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  .main-word { flex: 1; min-width: 0; }
+  .main-word .word { font-size: 26px; font-weight: 700; line-height: 1.2; }
+  .main-word .word .sounder-tag {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--accent);
+    background: #fdf3e7;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  .main-word .ipa {
+    font-size: 18px;
+    color: var(--primary);
+    margin-top: 4px;
+    font-family: "Segoe UI", "Noto Sans", sans-serif;
+  }
+  .main-word .extra { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .play-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, #1a73e8, #0f4c9e);
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s, box-shadow 0.2s;
+    box-shadow: 0 3px 10px rgba(26,115,232,0.3);
+  }
+  .play-btn:hover { transform: scale(1.08); }
+  .play-btn.playing { background: linear-gradient(135deg, #e8851a, #c96a0e); animation: pulse 1s infinite; }
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 50px 20px;
+    font-size: 16px;
+  }
+  .empty .big { font-size: 44px; margin-bottom: 12px; }
+  .empty .examples { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .empty .examples button {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .empty .examples button:hover { border-color: var(--primary); color: var(--primary); }
+  .dialog-cat {
+    margin: 26px 0 10px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .dialog-cat::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .dialog-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .dialog-item:hover { background: #f0f4ff; }
+  .dialog-item .name { font-size: 16px; font-weight: 600; }
+  .dialog-item .outline {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 6px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 30px 20px 40px;
+  }
+  .footer a { color: var(--muted); }
+  @media (max-width: 600px) {
+    .result-item { flex-direction: column; align-items: flex-start; }
+    .play-btn { align-self: flex-end; }
+    .search-box button { padding: 0 12px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🗣️ 罗源话语音翻译</h1>
+  <p>输入普通话，翻译成罗源话并真人发音播放</p>
+  <span class="badge">数据源：中国语言资源保护工程·罗源点（02G37）</span>
+</div>
+
+<div class="search-wrap">
+  <div class="search-box">
+    <input id="searchInput" type="text" placeholder="输入一句话翻译成罗源话，如：今天太阳很好、下雨了带伞…" autocomplete="off">
+    <button class="btn-translate" onclick="doTranslate()">🔊 整句翻译</button>
+    <button class="btn-word" onclick="doSearchFromTop()">查 词</button>
+  </div>
+</div>
+
+<div class="net-tip">
+  ⚠️ 首次播放需在线下载音频，卡顿属正常现象，请耐心等待片刻即可播放
+</div>
+
+<div class="container">
+  <div class="controls">
+    <button class="tab active" data-tab="translate" onclick="switchTab('translate')">🎯 整句翻译</button>
+    <button class="tab" data-tab="search" onclick="switchTab('search')">🔍 词语查询</button>
+    <button class="tab" data-tab="browse" onclick="switchTab('browse')">📖 单字总表</button>
+    <select id="sounderSelect" onchange="onSounderChange()">
+      <option value="老男">老男发音人</option>
+      <option value="青男">青男发音人</option>
+    </select>
+    <span class="hint" id="countHint"></span>
+  </div>
+  <div id="content"></div>
+</div>
+
+<div class="footer">
+  罗源话属闽东方言福州话片 · 数据来源：<a href="https://zhongguoyuyan.cn/point/02G37" target="_blank">中国语言资源保护工程采录展示平台</a>（罗源点 02G37，教育部、国家语委项目）<br>
+  本网站仅供罗源话学习、研究与方言保护等公益用途，禁止商业使用 · 收录单字 2000 条 · 词汇 1200 条 · 语法 50 条
+</div>
+
+<script src="data.js"></script>
+<script>
+const D = LUOYUAN_DATA;
+// 合并音频映射（公开版用：rel路径 → {file大文件, start起始秒, dur时长}；本地版无此映射则走原文件播放）
+const AM = (D && D.audioMap) ? D.audioMap : {};
+let currentResults = [];
+let currentTab = 'translate';
+let currentTranslate = null;    // 当前整句翻译的 tokens
+let playingAudio = null;
+let playingBtn = null;
+let sentenceAudio = null;
+let sentenceQueue = [];
+let sentencePlaying = false;
+let sentenceLoading = false;   // 整句预取中（防重复点击 + 显示"加载中"）
+
+/* ================= 播放控制（统一） ================= */
+function stopAudio(x) {
+  if (!x) return;
+  try {
+    if (typeof x.stop === 'function' && !(x instanceof HTMLAudioElement)) x.stop();
+    else x.pause();
+  } catch (e) {}
+}
+function stopAll() {
+  stopAudio(sentenceAudio); sentenceAudio = null;
+  sentenceQueue = [];
+  sentencePlaying = false;
+  sentenceLoading = false;
+  fzQueue = [];
+  fzPlaying = false;
+  stopAudio(playingAudio); playingAudio = null;
+  if (playingBtn) { playingBtn.classList.remove('playing'); playingBtn = null; }
+  document.querySelectorAll('.playing').forEach(e => e.classList.remove('playing'));
+  const sb = document.getElementById('playSentenceBtn');
+  if (sb) { sb.classList.remove('playing'); sb.textContent = '🔊 播放整句'; }
+  const fb = document.getElementById('playFzSentenceBtn');
+  if (fb) { fb.classList.remove('playing'); fb.textContent = '🎵 播放福州话整句'; }
+  clearTokHighlight();
+}
+function clearTokHighlight() {
+  document.querySelectorAll('.token-card.playing').forEach(e => e.classList.remove('playing'));
+  const b = document.getElementById('playSentenceBtn');
+  if (b) b.classList.remove('playing');
+}
+
+/* ================= 播放引擎 =================
+   线上(http/https)：Web Audio 分块引擎——精确播放该词时长（start(offset,dur) 播到点自动停，
+     手机可靠无串音"播一堆/关不掉"）；分块缓存（每块约2MB，首播拉一块，同块词秒播，不卡顿）；
+     整句播放时预取下一词所在块，杜绝"等下一个词下好"。
+   本地(file://)：Audio element seek 流式（无网络延迟，离线/测试用）。 */
+let audioCtx = null;
+const bufCache = new Map();
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+// 首次用户手势全局解锁 AudioContext（真实点击/触摸即激活，之后所有 Web Audio 播放可用）
+document.addEventListener('pointerdown', function __unlock() {
+  try { const c = getAudioCtx(); if (c.state === 'suspended') c.resume(); } catch (e) {}
+}, true);
+document.addEventListener('touchend', function __unlock2() {
+  try { const c = getAudioCtx(); if (c.state === 'suspended') c.resume(); } catch (e) {}
+}, true);
+// 块缓冲：LRU 缓存最近 3 块（解码后内存可控）
+async function loadBuffer(file) {
+  if (bufCache.has(file)) {
+    const b = bufCache.get(file); bufCache.delete(file); bufCache.set(file, b);
+    return b;
+  }
+  const res = await fetch(file);
+  if (!res.ok) throw new Error('fetch ' + res.status);
+  const arr = await res.arrayBuffer();
+  const buf = await getAudioCtx().decodeAudioData(arr);
+  bufCache.set(file, buf);
+  while (bufCache.size > 3) { const k = bufCache.keys().next().value; bufCache.delete(k); }
+  return buf;
+}
+// 预取某个词所在块（不播放，只为下次秒播）
+function prefetchSegment(path) {
+  const m = AM[path];
+  if (m && location.protocol !== 'file:' && !bufCache.has(m.file)) {
+    loadBuffer(m.file).catch(() => {});
+  }
+}
+// Web Audio 精确播放：source.start(0, offset, dur) → 到 dur 自动停并 onended（无轮询依赖）
+// 2026-08-05 修复"第一个字被掐"：播放前必须等 AudioContext resume 完成再 start（首次点击 resume 异步，
+//   不等就直接 start 会无声，且兜底计时器会误判"播完"→ 第一个字极短；第二次 ctx 已 running 正常）。
+function playSegmentWA(m, onStart, onEnd, onFail) {
+  const ctx = getAudioCtx();
+  let done = false, source = null, endTimer = null;
+  const handle = { stop() { done = true; if (endTimer) clearTimeout(endTimer); try { if (source) source.stop(); } catch (e) {} } };
+  // 确保上下文激活（最多等 1s，超时降级走 onFail → 由调用方回退 Audio element）
+  const ensureRunning = () => {
+    if (ctx.state === 'running') return Promise.resolve(true);
+    if (ctx.state === 'suspended') {
+      return ctx.resume().then(() => ctx.state === 'running').catch(() => false);
+    }
+    return Promise.resolve(false);
+  };
+  ensureRunning().then(running => {
+    if (done) return;
+    if (!running) { if (onFail) onFail(); else onEnd(); return; }
+    return loadBuffer(m.file).then(buf => {
+      if (done) return;
+      source = ctx.createBufferSource();
+      source.buffer = buf;
+      source.connect(ctx.destination);
+      source.onended = () => { if (!done) { done = true; if (endTimer) clearTimeout(endTimer); onEnd(); } };
+      source.start(0, m.start, m.dur);
+      if (onStart) onStart(handle);
+      // 兜底：极端情况 start 后不推进（极少），预计时长后结束，防卡死
+      endTimer = setTimeout(() => {
+        if (!done && ctx.state !== 'running') {
+          done = true;
+          try { source.stop(); } catch (e) {}
+          onEnd();
+        }
+      }, m.dur * 1000 + 800);
+    }).catch(() => { if (!done) { done = true; if (onFail) onFail(); else onEnd(); } });
+  }).catch(() => { if (!done) { done = true; if (onFail) onFail(); else onEnd(); } });
+  return handle;
+}
+// Audio element（本地 file:// / 无映射）
+function playSegmentAudio(path, onStart, onEnd, onFail) {
+  const m = AM[path];
+  const a = new Audio(m ? m.file : path);
+  let done = false, started = false, end = Infinity;
+  let timer = null, endTimer = null;
+  const finish = (fn) => {
+    if (done) return; done = true;
+    if (timer) { clearInterval(timer); timer = null; }
+    if (endTimer) { clearTimeout(endTimer); endTimer = null; }
+    a.ontimeupdate = null; a.onended = null;
+    try { a.pause(); } catch (e) {}
+    if (fn) fn();
+  };
+  const startPlay = () => {
+    if (done || started) return; started = true;
+    if (onStart) onStart(a);
+    a.play().catch(() => finish(onFail || onEnd));
+    if (m) {
+      // 20ms 高频轮询精确截停（timeupdate 约250ms一次会串音，用户验证过轮询最准）
+      timer = setInterval(() => {
+        if (done) return;
+        if (a.currentTime >= end - 0.05) finish(onEnd);
+      }, 20);
+      // 兜底：轮询被极端节流时按预计时长停，防止无限播
+      endTimer = setTimeout(() => { if (!done) finish(onEnd); }, Math.max(150, m.dur * 1000 + 400));
+    }
+  };
+  a.onloadedmetadata = () => {
+    if (m) { end = m.start + m.dur; a.currentTime = m.start; }
+    if (!m) { startPlay(); return; }
+    const waitSeek = setInterval(() => {
+      if (done) { clearInterval(waitSeek); return; }
+      if (Math.abs(a.currentTime - m.start) < 0.05) { clearInterval(waitSeek); startPlay(); }
+    }, 30);
+    setTimeout(() => { if (!done && !started) startPlay(); }, 1500);
+  };
+  a.onerror = () => finish(onFail || onEnd);
+  a.onended = () => finish(onEnd);
+  a.load();
+  return a;
+}
+// 通用分发
+function playSegment(path, onStart, onEnd, onFail) {
+  const m = AM[path];
+  if (m && location.protocol !== 'file:') return playSegmentWA(m, onStart, onEnd, onFail);
+  return playSegmentAudio(path, onStart, onEnd, onFail);
+}
+
+// 播放单个音频
+function playAudio(path, btn) {
+  stopAll();
+  if (!path) return;
+  playingAudio = playSegment(path,
+    (a) => { playingBtn = btn; if (btn) btn.classList.add('playing'); },
+    () => { if (playingBtn) { playingBtn.classList.remove('playing'); } playingAudio = null; playingBtn = null; },
+    () => { if (playingBtn) { playingBtn.classList.remove('playing'); } alert('音频播放失败（浏览器可能限制了自动播放，请点击页面后再试）：' + path); playingAudio = null; playingBtn = null; }
+  );
+}
+
+// 播放整句的福州话版本：把整句拆成发音单元串起来播
+// 2026-08-05 修复漏字：优先 espeak 整词（合并相邻字）→ 有 fz 播 fz → 无 fz 用罗源话音兜底（不漏字）
+let fzQueue = [];
+let fzPlaying = false;
+function playFzSentence() {
+  stopAll();
+  const items = currentTranslate.filter(t => t.entry);
+  if (!items.length) return;
+  // espeak 整词合并：相邻 token 拼成 espeakMap 词（最长4字）
+  const es = (D.espeakMap) || {};
+  const merged = [];
+  let i = 0;
+  while (i < items.length) {
+    let best = null, acc = '';
+    for (let j = i; j < items.length && j < i + 4; j++) {
+      acc += items[j].word;
+      if (es[acc]) best = { word: acc, len: j - i + 1, key: 'fz:es:' + acc };
+    }
+    if (best) { merged.push({ entry: items[i].entry, word: best.word, key: best.key, kind: 'es' }); i += best.len; }
+    else {
+      const e = items[i].entry;
+      let kind = null, key = null, fz = e.fz || null;
+      if (fz) { kind = fz.type === '拼' ? 'fz2' : 'fz1'; key = fz.key; fz = fz; }
+      else if (e.audio) { kind = 'ro'; key = e.audio; }   // 福州话无 → 罗源话兜底
+      merged.push({ entry: e, word: e.word, key, kind, fz });
+      i++;
+    }
+  }
+  fzQueue = merged.map((m, idx) => ({ ...m, pause: idx === merged.length - 1 ? 250 : 120 }));
+  fzPlaying = true;
+  const b = document.getElementById('playFzSentenceBtn');
+  if (b) { b.classList.add('playing'); b.textContent = '🎵 播放福州话整句'; }
+  playNextFz();
+}
+function playNextFz() {
+  if (!fzPlaying || !fzQueue.length) {
+    fzPlaying = false;
+    const b = document.getElementById('playFzSentenceBtn');
+    if (b) { b.classList.remove('playing'); b.textContent = '🎵 播放福州话整句'; }
+    return;
+  }
+  const t = fzQueue.shift();
+  const doneTok = () => { setTimeout(playNextFz, t.pause || 120); };
+  if (t.kind === 'es' || t.kind === 'fz1' || t.kind === 'ro') {
+    playingAudio = playSegment(t.key, () => {}, doneTok, doneTok);
+  } else if (t.kind === 'fz2' && t.fz && t.fz.parts) {
+    let pi = 0;
+    const parts = t.fz.parts;
+    const playNext = () => {
+      if (!fzPlaying) return;
+      if (pi >= parts.length) { doneTok(); return; }
+      const part = parts[pi++];
+      playingAudio = playSegment(part.key, () => {}, () => setTimeout(playNext, 90), () => setTimeout(playNext, 60));
+    };
+    playNext();
+  } else doneTok();
+}
+
+// 播放福州话版本（fz）：type='词'/'espeak' 单段；type='拼' 逐字拼接
+function playFz(fz, btn) {
+  stopAll();
+  if (!fz) return;
+  const markBtn = (b, on) => { if (b) { if (on) b.classList.add('playing'); else b.classList.remove('playing'); } };
+  markBtn(btn, true);
+  if (fz.type === '词' || fz.type === 'espeak') {
+    playingAudio = playSegment(fz.key,
+      () => {},
+      () => { markBtn(btn, false); playingAudio = null; },
+      () => { markBtn(btn, false); playingAudio = null; }
+    );
+  } else if (fz.type === '拼' && fz.parts) {
+    let i = 0;
+    const playNext = () => {
+      if (i >= fz.parts.length) { markBtn(btn, false); playingAudio = null; return; }
+      const part = fz.parts[i++];
+      playingAudio = playSegment(part.key,
+        () => {},
+        () => { setTimeout(playNext, 90); },
+        () => { setTimeout(playNext, 60); }
+      );
+    };
+    playNext();
+  }
+}
+
+/* ================= 整句翻译 ================= */
+// 分词词典：word → { vocab, chars: {老男, 青男} }（只收词汇/单字，且有音频）
+let segDict = null;
+function buildSegDict() {
+  const d = {};
+  for (const e of D.entries) {
+    if (!['单字', '词汇', '补充字'].includes(e.type)) continue;   // 补充字=seedict补录，也要能分词
+    if (!e.word || !e.audio) continue;
+    if (!d[e.word]) d[e.word] = { vocab: null, sup: null, chars: { 老男: null, 青男: null } };
+    if (e.type === '词汇' && !d[e.word].vocab) d[e.word].vocab = e;
+    if (e.type === '补充字' && !d[e.word].sup) d[e.word].sup = e;   // 补充字单独放，最后兜底
+    if (e.type === '单字') {
+      if (e.sounder === '老男' && !d[e.word].chars.老男) d[e.word].chars.老男 = e;
+      if (e.sounder === '青男' && !d[e.word].chars.青男) d[e.word].chars.青男 = e;
+    }
+  }
+  return d;
+}
+// 按当前发音人取词条（2026-08-05 修复×2：①切青男用青男单字 ②补充字最后兜底，不抢占语保单字/词汇）
+function getEntryForSounder(word) {
+  const s = segDict[word];
+  if (!s) return null;
+  const sounder = document.getElementById('sounderSelect').value;
+  if (sounder === '青男') {
+    if (s.chars['青男']) return s.chars['青男'];
+    if (s.vocab) return s.vocab;
+    if (s.chars['老男']) return s.chars['老男'];
+    return s.sup;
+  }
+  if (s.vocab) return s.vocab;
+  if (s.chars['老男']) return s.chars['老男'];
+  if (s.chars['青男']) return s.chars['青男'];
+  return s.sup;
+}
+// 最长词优先分词（标点单独分词）
+const PUNCTS = '，。！？、；：,.!?;: ';
+function segSentence(s) {
+  if (!segDict) segDict = buildSegDict();
+  const tokens = [];
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (PUNCTS.includes(ch)) {
+      tokens.push({ word: ch, entry: null, punct: true });
+      i++;
+      continue;
+    }
+    let best = null;
+    for (let l = Math.min(4, s.length - i); l >= 1; l--) {
+      const w = s.slice(i, i + l);
+      if (segDict[w]) {
+        best = { word: w, entry: getEntryForSounder(w), len: l };
+        break;
+      }
+    }
+    if (best) { tokens.push(best); i += best.len; }
+    else { tokens.push({ word: s[i], entry: null, len: 1 }); i++; }
+  }
+  return tokens;
+}
+// 切换发音人：刷新当前翻译各词的条目，然后重渲染
+function onSounderChange() {
+  if (currentTab === 'translate' && currentTranslate) {
+    for (const t of currentTranslate) {
+      if (!t.entry || t.punct) continue;
+      const newE = getEntryForSounder(t.word);
+      if (newE) t.entry = newE;
+    }
+    renderTranslate(currentTranslate);
+  } else {
+    renderResults(currentResults);
+  }
+}
+
+// 常用功能词（虚词）：口语中读得轻快，应紧贴下一个实词
+const FUNC_WORDS = new Set(['的','了','着','过','在','不','没','都','也','还','就','才','又','再','很','太','最','更','挺','真','要','能','可','被','把','和','跟','与','或','但','而','却','若','每','有','是','啊','呢','吗','吧','呀','哦','啦']);
+function isFuncWord(t) {
+  return !!t.entry && FUNC_WORDS.has(t.word);
+}
+
+// 计算词后停顿：虚词紧贴，实词常规，标点加大，句末收尾（2026-08-05 精简：停顿减半让整句更紧凑）
+function calcPause(t, nextPunct, isLast) {
+  let p = isFuncWord(t) ? 40 : 90;
+  if (nextPunct === '，' || nextPunct === '、' || nextPunct === '；' || nextPunct === ';') p += 120;
+  if (nextPunct === '。' || nextPunct === '！' || nextPunct === '？' || nextPunct === '.' || nextPunct === '!' || nextPunct === '?') p += 160;
+  if (isLast) p += 160;  // 句末收尾停顿
+  return p;
+}
+
+// 顶部输入 → 整句翻译
+function doTranslate() {
+  const q = document.getElementById('searchInput').value.trim();
+  switchTab('translate');
+  if (!q) { renderTranslateWelcome(); return; }
+  // 1) 整句精确命中语法例句（含标点宽容）
+  const norm = q.replace(/[，。！？、\s]/g, '');
+  const gramHit = D.entries.find(e =>
+    e.type === '语法' && e.audio &&
+    (e.word === q || e.word.replace(/[，。！？、\s]/g, '') === norm)
+  );
+  if (gramHit) {
+    currentTranslate = [{ word: gramHit.word, entry: gramHit }];
+    renderTranslateGrammar(gramHit);
+    return;
+  }
+  // 2) 分词
+  const tokens = segSentence(q);
+  currentTranslate = tokens;
+  renderTranslate(tokens);
+}
+
+// 渲染整句翻译结果
+function renderTranslate(tokens) {
+  const el = document.getElementById('content');
+  const hasAudio = tokens.filter(t => t.entry && t.entry.audio);
+  // 整句 IPA 用每个词的第一读音
+  const ipaParts = tokens.map(t => {
+    if (!t.entry) return '';
+    const r0 = (t.entry.readings && t.entry.readings.length) ? t.entry.readings[0] : null;
+    return (r0 && r0.ipa) || t.entry.ipa || '';
+  }).filter(Boolean);
+  const missed = tokens.filter(t => !t.entry && !t.punct);
+  document.getElementById('countHint').textContent = '分词 ' + tokens.filter(t => !t.punct).length + ' 段 · 可播放 ' + hasAudio.length + ' 段';
+
+  // 福州话整句可播？(至少一个词有 fz)
+  const hasFzTok = tokens.some(t => t.entry && t.entry.fz);
+  let html = '<div class="sentence-card">' +
+    '<div class="sentence-cn">' + esc(tokens.map(t => t.word).join('')) + '</div>' +
+    (ipaParts.length ? '<div class="sentence-ipa">' + ipaParts.join('　') + '</div>' : '') +
+    (hasAudio.length
+      ? '<button id="playSentenceBtn" class="btn-big" onclick="playSentence()">🔊 播放整句</button>'
+      : '<div class="sentence-note">未找到任何可播放的读音</div>') +
+    (hasFzTok
+      ? '<div style="margin-top:10px"><button id="playFzSentenceBtn" style="border:1px solid var(--accent);color:var(--accent);background:#fff;border-radius:30px;padding:8px 22px;font-size:15px;font-weight:700;cursor:pointer" onclick="playFzSentence()">🎵 播放福州话整句</button></div>'
+      : '') +
+    '<div class="sentence-note">' + (hasAudio.length > 1 ? '按词拼接真人发音 · 口语连读时可能有变调' : '') + '</div>' +
+    '<div class="sentence-note" id="sentenceFzNote" style="color:var(--accent)"></div>' +
+  '</div>';
+
+  if (missed.length) {
+    html += '<div class="dialog-cat">未收录的字（语保平台无此读音）</div>' +
+      missed.map(t => '<div class="token-card miss"><div class="word">' + esc(t.word) + '<span class="miss-tag">未收录</span></div></div>').join('');
+  }
+  if (tokens.some(t => t.entry)) {
+    html += '<div class="dialog-cat">逐词详情（点击 ▶ 单独播放）</div>' +
+      tokens.map((t, idx) => {
+        if (!t.entry) return '';
+        const e = t.entry;
+        const readings = (e.readings && e.readings.length) ? e.readings : [{ ipa: e.ipa, wording: e.wording, memo: '', audio: e.audio }];
+        const playBtn = e.audio
+          ? '<button class="play-btn" onclick="playAudio(\'' + e.audio + '\', this)">▶</button>'
+          : '<span class="no-audio" style="color:var(--muted);font-size:12px;flex-shrink:0">' + (e.fz ? '罗源话无整词·福州话可播' : '（平台无音频）') + '</span>';
+        // 多读音：每个读音一行小按钮
+        const readingRows = readings.length > 1
+          ? '<div class="reading-list" style="margin-top:8px">' +
+            readings.map((r, ri) => {
+              const rt = (r.wording ? '方言说法：' + esc(r.wording) : (r.memo ? esc(r.memo) : '读音' + (ri + 1)));
+              const playOrMiss = r.audio
+                ? '<button class="mini-play" style="border:none;background:var(--primary);color:#fff;border-radius:12px;padding:2px 10px;font-size:12px;cursor:pointer" onclick="playAudio(\'' + r.audio + '\', this)">▶</button>'
+                : '<span style="font-size:12px;color:var(--muted)">未单独录音</span>';
+              return '<div style="display:flex;align-items:center;gap:10px;margin-top:4px">' +
+                '<span style="font-size:14px;color:var(--text)">' + rt + '</span>' +
+                (r.ipa ? '<span style="font-size:14px;color:var(--primary)">' + esc(r.ipa) + '</span>' : '') +
+                playOrMiss +
+              '</div>';
+            }).join('') +
+          '</div>'
+          : '';
+        return '<div class="token-card" id="tok-' + idx + '">' +
+          '<div class="main-word">' +
+            '<div class="word">' + esc(t.word) + '<span class="sounder-tag">' + e.type + '·' + (e.sounder || '') + '</span></div>' +
+            (e.ipa ? '<div class="ipa">' + esc(e.ipa) + '</div>' : '') +
+            (!readings.length || (readings.length === 1 && readings[0].wording) ? '<div class="extra">' + (readings[0] ? '方言说法：' + esc(readings[0].wording) : '') + '</div>' : '') +
+            readingRows +
+          '</div>' +
+          playBtn +
+        '</div>';
+      }).join('');
+  }
+  el.innerHTML = html;
+  // 提示：整句里哪些词罗源话无整音、会改用福州话代替
+  const fb = tokens.filter(t => t.entry && !t.entry.audio && t.entry.fz);
+  const note = document.getElementById('sentenceFzNote');
+  if (note && fb.length) note.textContent = '⚠ ' + fb.map(t => t.word).join('、') + ' 罗源话无整音，播放时将用福州话代替';
+  return;
+}
+
+// 语法例句整体命中
+function renderTranslateGrammar(gram) {
+  const el = document.getElementById('content');
+  currentTranslate = [{ word: gram.word, entry: gram }];
+  document.getElementById('countHint').textContent = '命中语法例句';
+  el.innerHTML =
+    '<div class="sentence-card">' +
+      '<div class="sentence-cn">' + esc(gram.word) + '</div>' +
+      (gram.sentence ? '<div class="sentence-dialect">罗源话说：' + esc(gram.sentence) + '</div>' : '') +
+      (gram.ipa ? '<div class="sentence-ipa">' + esc(gram.ipa) + '</div>' : '') +
+      '<button id="playSentenceBtn" class="btn-big" onclick="playSentence()">🔊 播放整句</button>' +
+      '<div class="sentence-note">完整语法例句真人发音</div>' +
+    '</div>' +
+    '<div class="dialog-cat">逐词详情</div>' +
+    '<div class="token-card" id="tok-0">' +
+      '<div class="main-word">' +
+        '<div class="word">' + esc(gram.word) + '<span class="sounder-tag">语法·' + (gram.sounder || '') + '</span></div>' +
+        (gram.ipa ? '<div class="ipa">' + esc(gram.ipa) + '</div>' : '') +
+      '</div>' +
+      '<button class="play-btn" onclick="playAudio(\'' + gram.audio + '\', this)">▶</button>' +
+    '</div>';
+}
+
+// 播放整句（排队串联，带自然节奏）
+// 2026-08-05 方案：整句"先并行下载所有涉及块 → 全部就绪统一开播"（用户诉求），
+// 按钮实时显示"加载中 x/y"，下载完立即开播整句，句内无缝。防重复点击。
+// 整句播放优先级（2026-08-05 用户要求）：
+//   1) 罗源话当前发音人词/单字/补充字（entry.audio）
+//   2) 罗源话其他发音人（如老男无音 → 青男单字，同语言优先）
+//   3) 福州话完整词（espeak 电子音，fz 词/espeak 型）
+//   4) 福州话拆字（fz 拼型，单字音节）
+//   都无 → 跳过（未收录，不硬凑）
+function resolveTokSound(t) {
+  if (t.entry && t.entry.audio) return { kind: 'ro', audio: t.entry.audio };
+  // 罗源话其他发音人兜底（2026-08-05 修复：不直接跳福州话）
+  if (t.entry && t.word && segDict && segDict[t.word]) {
+    const sd = segDict[t.word];
+    const cands = [sd.chars['青男'], sd.chars['老男'], sd.vocab];
+    for (const c of cands) {
+      if (c && c.audio && c.audio !== t.entry.audio) return { kind: 'ro', audio: c.audio, altSounder: c.sounder };
+    }
+  }
+  if (t.entry && t.entry.fz) {
+    const fz = t.entry.fz;
+    if (fz.type === '词' || fz.type === 'espeak') return { kind: 'fz1', fz };
+    if (fz.type === '拼') return { kind: 'fz2', fz };
+  }
+  return { kind: 'none' };
+}
+function playSentence() {
+  if (sentenceLoading || sentencePlaying) return;   // 防重复点击
+  stopAll();
+  // 每个词按优先级解析发声来源；罗源话为主，缺了才用福州话代替
+  const items = [];
+  let fzFallbackCount = 0;
+  for (const t of currentTranslate) {
+    if (!t.entry) continue;   // 标点/未收录跳过
+    const s = resolveTokSound(t);
+    if (s.kind === 'none') continue;
+    if (s.kind !== 'ro') fzFallbackCount++;
+    items.push({ t, s });
+  }
+  if (!items.length) return;
+  sentenceQueue = [];
+  for (let i = 0; i < items.length; i++) {
+    const { t } = items[i];
+    const origIdx = currentTranslate.indexOf(t);
+    let nextPunct = '';
+    for (let j = origIdx + 1; j < currentTranslate.length; j++) {
+      const tj = currentTranslate[j];
+      if (tj.entry && (tj.entry.audio || tj.entry.fz)) break;
+      if (tj.punct && !nextPunct) nextPunct = tj.word;
+    }
+    const isLast = i === items.length - 1;
+    sentenceQueue.push({ t, s: items[i].s, idx: origIdx, pause: calcPause(t, nextPunct, isLast) });
+  }
+  const b = document.getElementById('playSentenceBtn');
+  // 有福州话代替时，按钮旁给个提示
+  if (fzFallbackCount) {
+    const note = document.getElementById('sentenceFzNote');
+    if (note) note.textContent = '（其中 ' + fzFallbackCount + ' 个词罗源话无整音，已用福州话代替）';
+  }
+  const isOnline = location.protocol !== 'file:';
+  if (!isOnline) { sentencePlaying = true; playNextTok(); return; }
+  // 收集整句所有涉及块（罗源话 + 福州话代替）
+  const files = new Set();
+  for (const it of items) {
+    if (it.s.kind === 'ro') { const m = AM[it.s.audio]; if (m) files.add(m.file); }
+    else {
+      const fz = it.s.fz;
+      if (fz.type === '词' || fz.type === 'espeak') { const m = AM[fz.key]; if (m) files.add(m.file); }
+      else for (const p of fz.parts) { const m = AM[p.key]; if (m) files.add(m.file); }
+    }
+  }
+  const fl = [...files];
+  sentenceLoading = true;
+  if (b) { b.classList.add('playing'); b.textContent = '加载中 0/' + fl.length; }
+  let loaded = 0;
+  Promise.all(fl.map(f => loadBuffer(f).then(() => {
+    loaded++;
+    if (b && sentenceLoading) b.textContent = '加载中 ' + loaded + '/' + fl.length;
+  }).catch(() => { loaded++; }))).then(() => {
+    if (!sentenceLoading) return;   // 播放中途被 stop
+    sentenceLoading = false;
+    if (b) { b.classList.remove('playing'); b.textContent = '🔊 播放整句'; }
+    sentencePlaying = true;
+    playNextTok();
+  });
+}
+function playNextTok() {
+  if (!sentenceQueue.length) {
+    clearTokHighlight();
+    sentencePlaying = false;
+    const b = document.getElementById('playSentenceBtn');
+    if (b) b.textContent = '🔊 播放整句';
+    return;
+  }
+  const t = sentenceQueue.shift();
+  document.querySelectorAll('.token-card.playing').forEach(e => e.classList.remove('playing'));
+  const card = document.getElementById('tok-' + t.idx);
+  if (card) card.classList.add('playing');
+  const b = document.getElementById('playSentenceBtn');
+  const s = t.s;
+  const done = () => { sentenceAudio = null; setTimeout(playNextTok, t.pause || 150); };
+  const skip = () => { sentenceAudio = null; setTimeout(playNextTok, 80); };
+  if (s.kind === 'ro' || s.kind === 'fz1') {
+    sentenceAudio = playSegment(s.audio || s.fz.key,
+      () => { if (b) { b.classList.remove('playing'); b.textContent = '🔊 播放整句'; } },
+      done, skip);
+  } else if (s.kind === 'fz2') {
+    let pi = 0;
+    const parts = s.fz.parts;
+    const playNext = () => {
+      if (!sentencePlaying) return;
+      if (pi >= parts.length) { done(); return; }
+      const part = parts[pi++];
+      sentenceAudio = playSegment(part.key,
+        () => { if (b) { b.classList.remove('playing'); b.textContent = '🔊 播放整句'; } },
+        () => setTimeout(playNext, 90),
+        () => setTimeout(playNext, 60));
+    };
+    playNext();
+  }
+}
+
+/* ================= 词语查询（原功能） ================= */
+function ipaHtml(ipa) {
+  if (!ipa) return '';
+  return '<div class="ipa">罗源话读作：<b>' + esc(ipa) + '</b></div>';
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderResults(results) {
+  currentResults = results;
+  const el = document.getElementById('content');
+  if (currentTab === 'browse') { renderBrowse(); return; }
+  if (currentTab === 'translate') { if (currentTranslate) renderTranslate(currentTranslate); else renderTranslateWelcome(); return; }
+
+  const sounder = document.getElementById('sounderSelect').value;
+  const res = results.filter(r => r.type === '单字' ? (r.sounder === sounder) : true);
+
+  if (!res.length) {
+    el.innerHTML = '<div class="empty"><div class="big">🤔</div>没有找到相关条目<br><span style="font-size:13px">试试输入单字，如：多、风、雨、人</span></div>';
+    document.getElementById('countHint').textContent = '';
+    return;
+  }
+  document.getElementById('countHint').textContent = '共 ' + res.length + ' 条';
+  el.innerHTML = res.map(r => {
+    const extra = [];
+    if (r.wording) extra.push('方言说法：' + esc(r.wording));
+    if (r.sentence) extra.push('方言句：' + esc(r.sentence));
+    if (r.memo) extra.push(esc(r.memo));
+    const playBtn = r.audio
+      ? '<button class="play-btn" onclick="playAudio(\'' + r.audio + '\', this)">▶</button>'
+      : '<span class="no-audio" style="color:var(--muted);font-size:12px;flex-shrink:0">（平台无音频）</span>';
+    // 福州话版本第二行（seedict 真人音）
+    const fzRow = r.fz
+      ? '<div style="margin-top:6px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px">' +
+          '<span style="color:var(--accent)">福州话：</span>' +
+          (r.fz.type === '拼' ? '<span>' + (r.fz.parts || []).map(p => esc(p.ch)).join('·') + '（逐字）</span>' : (r.fz.type === 'espeak' ? '<span>整词·合成音</span>' : '<span>整词</span>')) +
+          '<button style="border:1px solid var(--accent);color:var(--accent);background:#fff;border-radius:12px;padding:1px 10px;font-size:12px;cursor:pointer" onclick="playFz(this.dataset.fz, this)" data-fz=\'' + JSON.stringify(r.fz) + '\'>▶</button>' +
+        '</div>'
+      : '';
+    // 多读音小按钮
+    const readings = (r.readings && r.readings.length > 1) ? r.readings : null;
+    const readingBtns = readings
+      ? '<div class="reading-list" style="margin-top:6px">' + readings.map(rr =>
+          '<span style="display:inline-flex;align-items:center;gap:6px;background:#f0f4ff;border:1px solid var(--border);border-radius:14px;padding:2px 10px;margin:2px 4px 0 0;font-size:13px;color:var(--muted)">' +
+          (rr.wording ? '方言：' + esc(rr.wording) : '') +
+          (rr.ipa ? '<b style="color:var(--primary)">' + esc(rr.ipa) + '</b>' : '') +
+          (rr.audio ? '<button style="border:none;background:transparent;color:var(--primary);cursor:pointer;font-size:12px" onclick="playAudio(\'' + rr.audio + '\', this)">▶</button>' : '<span style="font-size:11px">未单独录音</span>') +
+          '</span>'
+        ).join('') + '</div>'
+      : '';
+    return '<div class="result-item">' +
+      '<div class="main-word">' +
+        '<div class="word">' + esc(r.word) +
+          '<span class="sounder-tag">' + (r.type || '') + '·' + (r.sounder || '') + '</span>' +
+        '</div>' +
+        ipaHtml(r.ipa) +
+        (extra.length ? '<div class="extra">' + extra.join(' · ') + '</div>' : '') +
+        readingBtns +
+        fzRow +
+      '</div>' +
+      playBtn +
+    '</div>';
+  }).join('');
+}
+
+function doSearch() {
+  const q = document.getElementById('searchInput').value.trim();
+  switchTab('search');
+  if (!q) { renderResults([]); return; }
+  const exact = D.index[q] || [];
+  const contains = [];
+  for (const k in D.index) {
+    if (k === q) continue;
+    if (k.includes(q)) contains.push(...D.index[k]);
+  }
+  const all = [...exact, ...contains].slice(0, 60);
+  // 语保无此词条、但福州话 espeak 整词库有 → 出"福州话整词（合成音）"卡
+  if (!all.some(e => e.word === q) && D.espeakMap && D.espeakMap[q]) {
+    all.unshift({
+      word: q, type: '福州话整词', sounder: 'espeak合成', ipa: '',
+      wording: '', sentence: '', memo: '福州话 espeak 整词合成音（语保无此词）', audio: null,
+      fz: { key: 'fz:es:' + q, type: 'espeak' },
+    });
+  }
+  // 单字搜索时：espeakMap 里含该字的整词也出卡（如搜"男"→ 男人/男子/男性）
+  if (q.length === 1 && D.espeakMap) {
+    const related = Object.keys(D.espeakMap).filter(w => w.length > 1 && w.includes(q) && !all.some(e => e.word === w)).slice(0, 5);
+    for (const w of related) {
+      all.push({
+        word: w, type: '福州话整词', sounder: 'espeak合成', ipa: '',
+        wording: '', sentence: '', memo: '福州话 espeak 整词合成音', audio: null,
+        fz: { key: 'fz:es:' + w, type: 'espeak' },
+      });
+    }
+  }
+  renderResults(all);
+}
+function doSearchFromTop() {
+  doSearch();
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  if (tab === 'search') renderResults(currentResults);
+  else if (tab === 'browse') renderBrowse();
+  else renderResults(currentResults); // translate
+}
+
+/* ================= 单字总表 ================= */
+function renderBrowse() {
+  const el = document.getElementById('content');
+  const sounder = document.getElementById('sounderSelect').value;
+  const items = D.entries.filter(e => e.type === '单字' && e.sounder === sounder);
+  document.getElementById('countHint').textContent = '单字 ' + items.length + ' 条';
+  const alpha = {};
+  for (const it of items) {
+    const init = (it.ipa || '?')[0] || '?';
+    (alpha[init] ||= []).push(it);
+  }
+  const keys = Object.keys(alpha).sort();
+  el.innerHTML = keys.map(k =>
+    '<div class="dialog-cat">' + esc(k) + ' 开头 <span style="color:var(--muted);font-weight:400;font-size:13px">' + alpha[k].length + ' 字</span></div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+    alpha[k].map(it => {
+      // 多音字：每个读音独立一个可点 chip（2026-08-05 用户需求）
+      const multi = (it.readings && it.readings.length > 1);
+      if (multi) {
+        return '<span style="display:inline-flex;flex-direction:column;gap:4px;border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--card);font-size:14px">' +
+          '<b>' + esc(it.word) + '</b>' +
+          it.readings.map((r, ri) => {
+            if (!r.audio) return '<span style="font-size:12px;color:var(--muted)">' + (r.ipa ? esc(r.ipa) : '读' + (ri + 1)) + '（无音）</span>';
+            return '<span class="syllable-chip" style="cursor:pointer;color:var(--primary);font-size:12px" onclick="playAudio(\'' + r.audio + '\', this)">' +
+              (r.ipa ? esc(r.ipa) : '读' + (ri + 1)) + ' ▶</span>';
+          }).join('') +
+        '</span>';
+      }
+      const canPlay = !!it.audio;
+      const style = canPlay
+        ? 'cursor:pointer;background:var(--card);border:1px solid var(--border);'
+        : 'cursor:default;background:var(--bg);border:1px dashed var(--border);opacity:0.55;';
+      const onclick = canPlay ? ' onclick="playAudio(\'' + it.audio + '\', this)"' : ' title="平台无音频"';
+      return '<span class="syllable-chip" style="' + style + 'border-radius:8px;padding:6px 12px;font-size:14px"' + onclick + '>' +
+        esc(it.word) + ' <span style="color:var(--muted);font-size:12px">' + esc(it.ipa) + (canPlay ? '' : '（无音频）') + '</span></span>';
+    }).join('') + '</div>'
+  ).join('');
+}
+
+
+
+/* ================= 初始 ================= */
+function renderTranslateWelcome() {
+  const el = document.getElementById('content');
+  currentTranslate = null;
+  document.getElementById('countHint').textContent = '';
+  el.innerHTML =
+    '<div class="empty">' +
+      '<div class="big">🗣️</div>' +
+      '输入一句话，翻译成罗源话并真人播放' +
+      '<div class="examples">' +
+        '<button onclick="trySentence(\'今天太阳很好\')">今天太阳很好</button>' +
+        '<button onclick="trySentence(\'下雨了要带伞\')">下雨了要带伞</button>' +
+        '<button onclick="trySentence(\'我在罗源县\')">我在罗源县</button>' +
+        '<button onclick="trySentence(\'新年快乐\')">新年快乐</button>' +
+        '<button onclick="trySentence(\'吃饭了没有\')">吃饭了没有</button>' +
+        '<button onclick="trySentence(\'小张昨天钓了一条大鱼，我没有钓到鱼。\')">整句例句</button>' +
+      '</div>' +
+    '</div>';
+}
+function trySentence(s) {
+  document.getElementById('searchInput').value = s;
+  doTranslate();
+}
+
+// 回车 → 整句翻译
+document.getElementById('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') doTranslate(); });
+
+window.onload = () => {
+  switchTab('translate');
+  renderTranslateWelcome();
+};
+</script>
+</body>
+</html>
